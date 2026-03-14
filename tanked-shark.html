@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TANKED SHARK</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Bricolage+Grotesque:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0a0c10;
+  --paper:#f2ede6;
+  --water:#c8dff0;
+  --deep:#1a3a5c;
+  --foam:#e8f4fd;
+  --danger:#e63946;
+  --safe:#2dc653;
+  --gold:#f4a261;
+  --dim:#8a9bb0;
+  --shark-gray:#4a5568;
+}
+
+html,body{height:100%;overflow:hidden;background:var(--ink)}
+
+/* OCEAN CANVAS */
+.ocean{
+  position:fixed;inset:0;
+  background:linear-gradient(180deg,#0d2137 0%,#1a3a5c 40%,#0d2137 100%);
+  overflow:hidden;
+}
+
+/* Animated water surface at top */
+.surface{
+  position:absolute;top:0;left:0;right:0;height:6px;
+  background:rgba(200,223,240,0.4);
+  animation:surf 3s ease-in-out infinite;
+}
+@keyframes surf{0%,100%{transform:scaleX(1) translateX(0)}50%{transform:scaleX(1.02) translateX(-1%)}}
+
+/* Caustic light rays */
+.rays{position:absolute;inset:0;pointer-events:none}
+.ray{
+  position:absolute;top:-10%;
+  width:2px;background:linear-gradient(180deg,rgba(200,223,240,0.15),transparent);
+  transform-origin:top center;
+  animation:sway 4s ease-in-out infinite;
+}
+.ray:nth-child(1){left:15%;height:60%;animation-delay:0s}
+.ray:nth-child(2){left:30%;height:45%;animation-delay:0.7s}
+.ray:nth-child(3){left:50%;height:70%;animation-delay:1.4s}
+.ray:nth-child(4){left:70%;height:50%;animation-delay:0.3s}
+.ray:nth-child(5){left:85%;height:55%;animation-delay:1s}
+@keyframes sway{0%,100%{transform:rotate(-3deg) scaleX(1)}50%{transform:rotate(3deg) scaleX(2)}}
+
+/* Bubbles */
+.bubbles{position:absolute;inset:0;pointer-events:none}
+.bubble{
+  position:absolute;bottom:-20px;
+  border-radius:50%;
+  border:1px solid rgba(200,223,240,0.3);
+  background:rgba(200,223,240,0.05);
+  animation:rise linear infinite;
+}
+@keyframes rise{
+  0%{transform:translateY(0) translateX(0);opacity:0.6}
+  50%{transform:translateY(-40vh) translateX(10px);opacity:0.3}
+  100%{transform:translateY(-100vh) translateX(-5px);opacity:0}
+}
+
+/* THE SHARK SVG */
+.shark-wrap{
+  position:absolute;
+  transition:top 0.8s cubic-bezier(0.34,1.56,0.64,1), left 0.8s cubic-bezier(0.34,1.56,0.64,1);
+  pointer-events:none;
+  z-index:10;
+}
+.shark-svg{
+  width:220px;height:auto;
+  filter:drop-shadow(0 4px 20px rgba(0,0,0,0.4));
+  transition:transform 0.3s ease;
+}
+.shark-wrap.idle .shark-svg{animation:idle-swim 4s ease-in-out infinite}
+.shark-wrap.excited .shark-svg{animation:excited-swim 0.4s ease-in-out infinite}
+.shark-wrap.angry .shark-svg{animation:angry-swim 0.2s ease-in-out infinite}
+.shark-wrap.happy .shark-svg{animation:happy-swim 1s ease-in-out infinite}
+@keyframes idle-swim{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-8px) rotate(1deg)}}
+@keyframes excited-swim{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes angry-swim{0%,100%{transform:translateY(0) rotate(-3deg) scaleX(1.02)}50%{transform:translateY(-6px) rotate(3deg) scaleX(0.98)}}
+@keyframes happy-swim{0%,100%{transform:translateY(0) rotate(1deg)}50%{transform:translateY(-12px) rotate(-1deg)}}
+
+/* SPEECH BUBBLE */
+.speech{
+  position:absolute;
+  background:white;
+  border-radius:12px 12px 12px 2px;
+  padding:10px 14px;
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:13px;
+  font-weight:500;
+  color:var(--ink);
+  white-space:nowrap;
+  max-width:260px;
+  white-space:normal;
+  line-height:1.4;
+  box-shadow:0 4px 20px rgba(0,0,0,0.3);
+  opacity:0;
+  transform:scale(0.8) translateY(4px);
+  transition:opacity 0.2s ease, transform 0.2s ease;
+  z-index:20;
+  pointer-events:none;
+  top:-70px;left:10px;
+}
+.speech.show{opacity:1;transform:scale(1) translateY(0)}
+.speech::after{
+  content:'';position:absolute;bottom:-8px;left:14px;
+  border:8px solid transparent;
+  border-top-color:white;
+  border-bottom:none;
+}
+
+/* HYPE METER - vertical bar on the left */
+.hype-meter{
+  position:fixed;left:24px;top:50%;transform:translateY(-50%);
+  z-index:100;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.meter-label{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:11px;letter-spacing:2px;
+  color:rgba(200,223,240,0.5);
+  writing-mode:vertical-rl;
+  text-orientation:mixed;
+  transform:rotate(180deg);
+}
+.meter-track{
+  width:8px;height:180px;
+  background:rgba(255,255,255,0.1);
+  border-radius:4px;
+  overflow:hidden;
+  position:relative;
+}
+.meter-fill{
+  position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(0deg,var(--safe),var(--gold),var(--danger));
+  border-radius:4px;
+  transition:height 0.6s cubic-bezier(0.34,1.56,0.64,1);
+  height:0%;
+}
+.meter-value{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:22px;color:white;
+  transition:color 0.3s;
+}
+
+/* SUBSTANCE METER - right side */
+.substance-meter{
+  position:fixed;right:24px;top:50%;transform:translateY(-50%);
+  z-index:100;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+
+/* WORD TAGS that float up when detected */
+.word-tag{
+  position:fixed;
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:12px;font-weight:700;
+  padding:4px 10px;
+  border-radius:20px;
+  pointer-events:none;
+  z-index:200;
+  animation:floatUp 2s ease-out forwards;
+}
+.word-tag.buzz{background:rgba(230,57,70,0.9);color:white}
+.word-tag.good{background:rgba(45,198,83,0.9);color:white}
+@keyframes floatUp{
+  0%{opacity:1;transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-80px) scale(0.8)}
+}
+
+/* MAIN EDITOR AREA */
+.editor-wrap{
+  position:fixed;bottom:0;left:0;right:0;
+  z-index:100;
+  padding:0 80px 0;
+}
+
+.editor-inner{
+  max-width:680px;margin:0 auto;
+  background:rgba(10,12,16,0.85);
+  backdrop-filter:blur(12px);
+  border:1px solid rgba(200,223,240,0.15);
+  border-bottom:none;
+  border-radius:12px 12px 0 0;
+  padding:20px 24px 24px;
+}
+
+.editor-top{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:12px;
+}
+.editor-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:13px;letter-spacing:3px;
+  color:rgba(200,223,240,0.5);
+}
+.word-count{
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:12px;color:var(--dim);
+}
+
+textarea#pitch{
+  width:100%;
+  background:transparent;
+  border:none;outline:none;
+  color:var(--paper);
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:16px;line-height:1.7;
+  resize:none;height:120px;
+  caret-color:var(--water);
+}
+textarea#pitch::placeholder{color:rgba(138,155,176,0.5);font-style:italic}
+
+/* Highlighted words in the text */
+.highlight-overlay{
+  position:absolute;inset:0;pointer-events:none;
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:16px;line-height:1.7;
+  color:transparent;
+  white-space:pre-wrap;word-wrap:break-word;
+  padding:0;
+}
+
+.analyze-btn{
+  margin-top:14px;width:100%;
+  background:rgba(200,223,240,0.1);
+  border:1px solid rgba(200,223,240,0.2);
+  border-radius:6px;
+  color:rgba(200,223,240,0.7);
+  font-family:'Bebas Neue',sans-serif;
+  font-size:16px;letter-spacing:3px;
+  padding:12px;cursor:pointer;
+  transition:all 0.2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.analyze-btn:hover{
+  background:rgba(200,223,240,0.15);
+  border-color:rgba(200,223,240,0.4);
+  color:white;
+}
+.analyze-btn:disabled{opacity:0.4;cursor:not-allowed}
+.analyze-btn.loading{
+  border-color:var(--gold);
+  color:var(--gold);
+  animation:pulse 1s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+
+/* VERDICT PANEL - slides up after analysis */
+.verdict-panel{
+  position:fixed;inset:0;z-index:300;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(10,12,16,0.85);
+  backdrop-filter:blur(8px);
+  opacity:0;pointer-events:none;
+  transition:opacity 0.3s;
+}
+.verdict-panel.show{opacity:1;pointer-events:all}
+.verdict-card{
+  background:var(--ink);
+  border:1px solid rgba(200,223,240,0.2);
+  border-radius:12px;
+  max-width:560px;width:90%;
+  padding:36px;
+  transform:translateY(20px) scale(0.97);
+  transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  position:relative;
+}
+.verdict-panel.show .verdict-card{transform:translateY(0) scale(1)}
+
+.verdict-scores{display:flex;gap:16px;margin-bottom:24px}
+.v-score{
+  flex:1;text-align:center;padding:16px 8px;
+  border-radius:8px;
+  border:1px solid rgba(255,255,255,0.08);
+}
+.v-score-num{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:52px;line-height:1;
+  letter-spacing:-1px;
+}
+.v-score-num.hype{color:var(--danger)}
+.v-score-num.sub{color:var(--safe)}
+.v-score-label{
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:11px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--dim);margin-top:4px;
+}
+
+.verdict-quote{
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:18px;font-weight:700;
+  color:var(--gold);
+  margin-bottom:20px;
+  line-height:1.4;
+}
+
+.verdict-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.v-tag{
+  font-family:'Bricolage Grotesque',sans-serif;
+  font-size:12px;font-weight:600;
+  padding:5px 12px;border-radius:20px;
+}
+.v-tag.buzz{background:rgba(230,57,70,0.15);border:1px solid rgba(230,57,70,0.3);color:#ff6b78}
+.v-tag.bad{background:rgba(230,57,70,0.1);border:1px solid rgba(230,57,70,0.2);color:#ff6b78}
+.v-tag.good{background:rgba(45,198,83,0.1);border:1px solid rgba(45,198,83,0.2);color:#4ade80}
+
+.verdict-close{
+  width:100%;margin-top:4px;
+  background:transparent;
+  border:1px solid rgba(200,223,240,0.15);
+  border-radius:6px;
+  color:var(--dim);
+  font-family:'Bebas Neue',sans-serif;
+  font-size:14px;letter-spacing:2px;
+  padding:10px;cursor:pointer;
+  transition:all 0.2s;
+}
+.verdict-close:hover{border-color:rgba(200,223,240,0.3);color:var(--paper)}
+
+/* Sections in verdict */
+.verdict-section-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:11px;letter-spacing:3px;
+  color:var(--dim);
+  margin-bottom:8px;
+}
+</style>
+</head>
+<body>
+
+<!-- OCEAN -->
+<div class="ocean">
+  <div class="surface"></div>
+  <div class="rays">
+    <div class="ray"></div><div class="ray"></div><div class="ray"></div>
+    <div class="ray"></div><div class="ray"></div>
+  </div>
+  <div class="bubbles" id="bubbles"></div>
+
+  <!-- THE SHARK -->
+  <div class="shark-wrap idle" id="sharkWrap" style="top:30%;left:60%">
+    <div class="speech" id="speech">Smells like a pitch...</div>
+    <svg class="shark-svg" id="sharkSvg" viewBox="0 0 200 90" xmlns="http://www.w3.org/2000/svg">
+      <!-- Body -->
+      <ellipse cx="95" cy="48" rx="80" ry="28" fill="#5a6a7a"/>
+      <!-- Belly -->
+      <ellipse cx="90" cy="56" rx="60" ry="16" fill="#c8d8e8"/>
+      <!-- Tail fin -->
+      <polygon points="185,48 210,22 210,74" fill="#4a5a6a"/>
+      <!-- Dorsal fin -->
+      <polygon points="80,22 100,4 115,22" fill="#4a5a6a"/>
+      <!-- Pectoral fin -->
+      <polygon points="90,56 110,72 70,68" fill="#4a5a6a"/>
+      <!-- Head -->
+      <ellipse cx="28" cy="50" rx="24" ry="20" fill="#5a6a7a"/>
+      <!-- Snout -->
+      <ellipse cx="12" cy="52" rx="12" ry="10" fill="#5a6a7a"/>
+      <!-- Eye -->
+      <circle cx="22" cy="44" r="5" fill="#1a1a2e"/>
+      <circle cx="23" cy="43" r="2" fill="white"/>
+      <!-- Mouth (animated open/close) -->
+      <path id="sharkMouth" d="M 6 58 Q 20 66 36 60" stroke="#1a1a2e" stroke-width="2" fill="rgba(26,10,10,0.8)" stroke-linecap="round"/>
+      <!-- Teeth -->
+      <g id="sharkTeeth" opacity="0">
+        <polygon points="10,60 13,66 16,60" fill="white"/>
+        <polygon points="17,62 20,68 23,62" fill="white"/>
+        <polygon points="24,62 27,68 30,62" fill="white"/>
+      </g>
+      <!-- Gill lines -->
+      <path d="M 38 38 Q 40 50 38 62" stroke="#4a5a6a" stroke-width="1.5" fill="none"/>
+      <path d="M 44 36 Q 46 50 44 64" stroke="#4a5a6a" stroke-width="1.5" fill="none"/>
+      <path d="M 50 35 Q 52 50 50 65" stroke="#4a5a6a" stroke-width="1.5" fill="none"/>
+    </svg>
+  </div>
+</div>
+
+<!-- HYPE METER -->
+<div class="hype-meter">
+  <div class="meter-label">HYPE</div>
+  <div class="meter-track">
+    <div class="meter-fill" id="hypeFill"></div>
+  </div>
+  <div class="meter-value" id="hypeVal">0</div>
+</div>
+
+<!-- SUBSTANCE METER -->
+<div class="substance-meter">
+  <div class="meter-label">SUBSTANCE</div>
+  <div class="meter-track">
+    <div class="meter-fill" id="subFill" style="background:linear-gradient(0deg,#1a3a5c,#2dc653)"></div>
+  </div>
+  <div class="meter-value" id="subVal">0</div>
+</div>
+
+<!-- EDITOR -->
+<div class="editor-wrap">
+  <div class="editor-inner">
+    <div class="editor-top">
+      <div class="editor-title">// TYPE YOUR PITCH BELOW</div>
+      <div class="word-count" id="wordCount">0 words</div>
+    </div>
+    <textarea id="pitch" placeholder="We're disrupting the $50B market with AI-powered blockchain synergies... or tell me something real."></textarea>
+    <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()">
+      <span id="btnText">⚡ THROW ME IN THE TANK</span>
+    </button>
+  </div>
+</div>
+
+<!-- VERDICT PANEL -->
+<div class="verdict-panel" id="verdictPanel">
+  <div class="verdict-card">
+    <div class="verdict-scores">
+      <div class="v-score">
+        <div class="v-score-num hype" id="vHype">0</div>
+        <div class="v-score-label">Hype Score</div>
+      </div>
+      <div class="v-score">
+        <div class="v-score-num sub" id="vSub">0</div>
+        <div class="v-score-label">Substance</div>
+      </div>
+    </div>
+    <div class="verdict-quote" id="vQuote"></div>
+    <div class="verdict-section-title">BUZZWORDS DETECTED</div>
+    <div class="verdict-tags" id="vBuzz"></div>
+    <div class="verdict-section-title">RED FLAGS</div>
+    <div class="verdict-tags" id="vFlags"></div>
+    <div class="verdict-section-title">STRONG SIGNALS</div>
+    <div class="verdict-tags" id="vSignals"></div>
+    <button class="verdict-close" onclick="closeVerdict()">BACK IN THE WATER</button>
+  </div>
+</div>
+
+<script>
+// ---- BUZZWORD LISTS ----
+const HYPE_WORDS = ['ai','blockchain','disrupting','disruption','disrupt','revolutionary','revolutionary','paradigm','synergy','synergies','ecosystem','scalable','scale','10x','next-gen','nextgen','platform','democratize','frictionless','game-changer','game changer','tokenize','web3','deep tech','machine learning','ml','unicorn','hypergrowth','mvp','pivot','traction','viral','exponential','trillion','billion','massive','huge','transformative','innovative','innovation'];
+const GOOD_WORDS = ['revenue','customers','mrr','arr','users','retention','churn','margin','profitable','signed','contract','paying','traction','nps','unit economics','ltv','cac','gross','net','grew','growth'];
+
+// ---- SHARK STATE ----
+let sharkMood = 'idle'; // idle, excited, angry, happy
+let hypeScore = 0;
+let subScore = 0;
+let sharkPos = {top:30,left:55};
+let speechTimeout = null;
+
+const sharkWrap = document.getElementById('sharkWrap');
+const speechEl = document.getElementById('speech');
+const mouthEl = document.getElementById('sharkMouth');
+const teethEl = document.getElementById('sharkTeeth');
+
+// ---- BUBBLES ----
+function makeBubble(){
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  const size = 4 + Math.random()*12;
+  b.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;animation-duration:${6+Math.random()*8}s;animation-delay:${Math.random()*4}s`;
+  document.getElementById('bubbles').appendChild(b);
+  setTimeout(()=>b.remove(), 14000);
+}
+setInterval(makeBubble, 800);
+
+// ---- SHARK MOVEMENT ----
+function moveShark(top, left){
+  sharkPos = {top,left};
+  sharkWrap.style.top = top+'%';
+  sharkWrap.style.left = left+'%';
+}
+
+function setMood(mood){
+  sharkMood = mood;
+  sharkWrap.className = 'shark-wrap ' + mood;
+  if(mood === 'angry'){
+    mouthEl.setAttribute('d','M 6 56 Q 20 70 36 58');
+    teethEl.setAttribute('opacity','1');
+  } else if(mood === 'happy'){
+    mouthEl.setAttribute('d','M 6 58 Q 20 70 36 62');
+    teethEl.setAttribute('opacity','0');
+  } else {
+    mouthEl.setAttribute('d','M 6 58 Q 20 66 36 60');
+    teethEl.setAttribute('opacity','0');
+  }
+}
+
+function saySomething(text, duration=3000){
+  clearTimeout(speechTimeout);
+  speechEl.textContent = text;
+  speechEl.classList.add('show');
+  speechTimeout = setTimeout(()=>speechEl.classList.remove('show'), duration);
+}
+
+// ---- WORD TAG FLOATIES ----
+function spawnTag(word, type){
+  const tag = document.createElement('div');
+  tag.className = 'word-tag ' + type;
+  tag.textContent = type==='buzz' ? '⚡ '+word : '✓ '+word;
+  tag.style.left = (20+Math.random()*60)+'%';
+  tag.style.top = (30+Math.random()*30)+'%';
+  document.body.appendChild(tag);
+  setTimeout(()=>tag.remove(),2000);
+}
+
+// ---- LIVE ANALYSIS AS USER TYPES ----
+const pitchEl = document.getElementById('pitch');
+const hypeFill = document.getElementById('hypeFill');
+const subFill = document.getElementById('subFill');
+const hypeVal = document.getElementById('hypeVal');
+const subVal = document.getElementById('subVal');
+const wordCount = document.getElementById('wordCount');
+
+let lastDetectedBuzz = new Set();
+let lastDetectedGood = new Set();
+let typingTimer = null;
+
+const sharkComments = {
+  angry: [
+    "Blockchain? Really?","Did you just say 'synergy'?","I can smell the buzzwords.","Another 'AI-powered' startup...","TAM pulled from Wikipedia, I see.","Please not another platform play.","'Disrupting' what exactly?","Stop. Just stop."],
+  happy: [
+    "Now THAT'S interesting.","Revenue? You have my attention.","Keep going...","Actual customers? Rare breed.","Real numbers. I respect that.","You might survive the tank."],
+  excited: [
+    "Hmm... continue.","Something's happening here.","I'm circling closer.","You've got 30 more seconds.","Interesting..."],
+  idle: [
+    "Type something.","I'm waiting...","The water is getting warmer.","Pitch me.","Don't be shy."]
+};
+
+function sharkComment(mood){
+  const arr = sharkComments[mood] || sharkComments.idle;
+  return arr[Math.floor(Math.random()*arr.length)];
+}
+
+pitchEl.addEventListener('input', ()=>{
+  const text = pitchEl.value.toLowerCase();
+  const words = pitchEl.value.trim().split(/\s+/).filter(Boolean);
+  wordCount.textContent = words.length + (words.length===1?' word':' words');
+
+  // Detect buzzwords live
+  let buzzCount = 0, goodCount = 0;
+  HYPE_WORDS.forEach(w=>{
+    if(text.includes(w)){
+      buzzCount++;
+      if(!lastDetectedBuzz.has(w)){ lastDetectedBuzz.add(w); spawnTag(w,'buzz'); }
+    }
+  });
+  GOOD_WORDS.forEach(w=>{
+    if(text.includes(w)){
+      goodCount++;
+      if(!lastDetectedGood.has(w)){ lastDetectedGood.add(w); spawnTag(w,'good'); }
+    }
+  });
+
+  // Reset if word removed
+  lastDetectedBuzz = new Set(HYPE_WORDS.filter(w=>text.includes(w)));
+  lastDetectedGood = new Set(GOOD_WORDS.filter(w=>text.includes(w)));
+
+  // Live score estimation
+  const total = Math.max(words.length, 1);
+  const buzzRatio = buzzCount / Math.max(total*0.15, 1);
+  const goodRatio = goodCount / Math.max(total*0.1, 1);
+  const rawHype = Math.min(100, Math.round(buzzRatio*60 + (total > 5 ? 10 : 0)));
+  const rawSub = Math.min(100, Math.round(goodRatio*70 + (total > 30 ? 15 : 0)));
+
+  hypeScore = rawHype; subScore = rawSub;
+  hypeFill.style.height = rawHype+'%';
+  subFill.style.height = rawSub+'%';
+  hypeVal.textContent = rawHype;
+  subVal.textContent = rawSub;
+
+  // Shark mood
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(()=>{
+    if(words.length < 3){ setMood('idle'); moveShark(28,55); return; }
+    if(rawHype > 60){ setMood('angry'); moveShark(20+Math.random()*20, 40+Math.random()*30); saySomething(sharkComment('angry')); }
+    else if(rawSub > 40){ setMood('happy'); moveShark(35+Math.random()*15, 45+Math.random()*25); saySomething(sharkComment('happy')); }
+    else if(words.length > 10){ setMood('excited'); moveShark(25+Math.random()*20, 40+Math.random()*30); saySomething(sharkComment('excited')); }
+    else { setMood('idle'); moveShark(28,55); }
+  }, 400);
+});
+
+// ---- FULL AI ANALYSIS ----
+async function runAnalysis(){
+  const pitch = pitchEl.value.trim();
+  if(pitch.length < 20) { saySomething("That's not a pitch. That's a tweet."); return; }
+
+  const btn = document.getElementById('analyzeBtn');
+  const btnText = document.getElementById('btnText');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  btnText.textContent = '🦈 SHARK IS FEEDING...';
+  setMood('excited');
+  moveShark(15,50);
+
+  try{
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:800,
+        system:`You are Tanked Shark, a razor-sharp startup hype detection engine. Analyze the pitch and return ONLY a JSON object, no markdown, no extra text:
+{"hype":75,"substance":42,"buzzwords":["AI","disruption"],"flags":["No revenue","TAM invented","No team mentioned"],"signals":["Named real customer","Specific ARR figure"],"verdict":"Smells like pivot bait in AI cologne."}
+Rules: hype 0-100, substance 0-100, max 6 buzzwords, max 4 flags, max 4 signals (empty array if none), verdict max 10 words, punchy and sarcastic.`,
+        messages:[{role:'user',content:pitch}]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content.map(b=>b.text||'').join('');
+    const match = raw.match(/\{[\s\S]*\}/);
+    if(!match) throw new Error('no json');
+    const r = JSON.parse(match[0]);
+    showVerdict(r);
+  } catch(e){
+    saySomething("The water got choppy. Try again.");
+  } finally {
+    btn.disabled=false;
+    btn.classList.remove('loading');
+    btnText.textContent='⚡ THROW ME IN THE TANK';
+    setMood('idle');
+    moveShark(28,55);
+  }
+}
+
+function animNum(el, target, suffix=''){
+  let start=0, dur=800, begin=performance.now();
+  function step(now){
+    let p=Math.min((now-begin)/dur,1), v=Math.round(p*target);
+    el.textContent=v+suffix;
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function showVerdict(r){
+  animNum(document.getElementById('vHype'), r.hype);
+  animNum(document.getElementById('vSub'), r.substance);
+  document.getElementById('vQuote').textContent = '\u201c'+r.verdict+'\u201d';
+
+  const buzz = document.getElementById('vBuzz');
+  buzz.innerHTML='';
+  (r.buzzwords||[]).forEach(w=>{ const t=document.createElement('span'); t.className='v-tag buzz'; t.textContent=w; buzz.appendChild(t); });
+  if(!r.buzzwords||!r.buzzwords.length){ buzz.innerHTML='<span style="color:#475569;font-size:12px">None detected</span>'; }
+
+  const flags = document.getElementById('vFlags');
+  flags.innerHTML='';
+  (r.flags||[]).forEach(f=>{ const t=document.createElement('span'); t.className='v-tag bad'; t.textContent='\u2691 '+f; flags.appendChild(t); });
+
+  const signals = document.getElementById('vSignals');
+  signals.innerHTML='';
+  (r.signals||[]).forEach(s=>{ const t=document.createElement('span'); t.className='v-tag good'; t.textContent='\u2713 '+s; signals.appendChild(t); });
+  if(!r.signals||!r.signals.length){ signals.innerHTML='<span style="color:#475569;font-size:12px">None found</span>'; }
+
+  // Shark reacts to verdict
+  if(r.hype > 70){ setMood('angry'); saySomething("I've seen enough.", 5000); }
+  else if(r.substance > 60){ setMood('happy'); saySomething("Not bad. Not bad at all.", 5000); }
+  else { setMood('excited'); saySomething("Interesting. Keep working on it.", 5000); }
+
+  document.getElementById('verdictPanel').classList.add('show');
+}
+
+function closeVerdict(){
+  document.getElementById('verdictPanel').classList.remove('show');
+  setMood('idle');
+  moveShark(28,55);
+}
+
+// Initial shark greeting
+setTimeout(()=>{ saySomething("Type your pitch. I'm watching."); },800);
+
+// Shark occasionally patrols
+setInterval(()=>{
+  if(sharkMood==='idle' && !pitchEl.value){
+    moveShark(20+Math.random()*40, 30+Math.random()*50);
+    if(Math.random()<0.3) saySomething(sharkComment('idle'), 2000);
+  }
+}, 4000);
+</script>
+</body>
+</html>
